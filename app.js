@@ -1641,6 +1641,43 @@ function deleteTodo(id) {
 /* =========================================================
    倒计时
    ========================================================= */
+
+/* 首页右上角显示哪个倒计时：settings.homeCountdownId 存被钉的 id，空则不显示 */
+function homeCdId() {
+  return (Store.data.settings && Store.data.settings.homeCountdownId) || "";
+}
+function setHomeCd(id) {
+  if (!Store.data.settings) Store.data.settings = {};
+  Store.data.settings.homeCountdownId = id || "";
+  Store.save();
+  renderHomeCd();
+}
+/* 钉/取消钉：同一个再点一次就取消 */
+function toggleHomeCd(id) {
+  setHomeCd(homeCdId() === id ? "" : id);
+}
+/* 首页 ⇄ 按钮：切到下一个（按剩余天数从近到远排） */
+function cycleHomeCd() {
+  const cds = [...(Store.data.countdowns || [])].sort((a, b) => daysLeft(a.date) - daysLeft(b.date));
+  if (!cds.length) return;
+  const i = cds.findIndex(c => c.id === homeCdId());
+  const next = cds[(i + 1) % cds.length];
+  setHomeCd(next.id);
+}
+/* 渲染首页右上角那一条；没钉或 id 已失效则隐藏 */
+function renderHomeCd() {
+  const box = $("#homeCd");
+  if (!box) return;
+  const c = (Store.data.countdowns || []).find(x => x.id === homeCdId());
+  if (!c) { box.hidden = true; return; }
+  const left = daysLeft(c.date);
+  const nm = $("#homeCdName"), num = $("#homeCdNum"), unit = $("#homeCdUnit");
+  if (nm) nm.textContent = c.name;
+  if (num) { num.textContent = left >= 0 ? String(left) : "—"; num.classList.toggle("past", left < 0); }
+  if (unit) unit.textContent = left >= 0 ? "天" : "已过期";
+  box.hidden = false;
+}
+
 function renderCountdown() {
   const list = $("#countdownList");
   if (!list) return;
@@ -1660,7 +1697,7 @@ function renderCountdown() {
 
   const cds = [...(Store.data.countdowns || [])].sort((a, b) => daysLeft(a.date) - daysLeft(b.date));
   const hint = $("#cdHint");
-  if (hint) hint.textContent = cds.length ? `共 ${cds.length} 个` : "";
+  if (hint) hint.textContent = cds.length ? `共 ${cds.length} 个 · 点「钉到首页」选哪个显示在首页右上角` : "";
   if (!cds.length) {
     list.innerHTML = `<div class="empty-hint">还没有倒计时，在下面加一个吧</div>`;
     return;
@@ -1669,7 +1706,7 @@ function renderCountdown() {
     const left = daysLeft(c.date);
     const sk = c.skillId ? Store.data.skills.find(s => s.id === c.skillId) : null;
     const skLine = sk ? `<div class="cd-link">🎯 ${esc(sk.name)} · 本周练 ${trainWeekCount(sk)} 次 · 掌握 ${sk.progress || 0}%</div>` : "";
-    return `<div class="cd-card" data-id="${c.id}">
+    return `<div class="cd-card ${c.id === homeCdId() ? "pinned" : ""}" data-id="${c.id}">
       <div class="cd-info">
         <div class="cd-name">${esc(c.name)}</div>
         <div class="cd-date">${c.date.slice(5).replace("-", "/")}</div>
@@ -1677,6 +1714,7 @@ function renderCountdown() {
       </div>
       <div class="cd-num ${left < 0 ? "past" : ""}">${left >= 0 ? left : "—"}</div>
       <div class="cd-unit">${left >= 0 ? "天" : "已过期"}</div>
+      <button class="cd-pin ${c.id === homeCdId() ? "on" : ""}" data-act="cd-pin" type="button" title="把这个倒计时钉到首页右上角，再点一次取消">${c.id === homeCdId() ? "已钉首页" : "钉到首页"}</button>
       <button class="cd-del" data-act="cd-del" title="删除">✕</button>
     </div>`;
   }).join("");
@@ -1716,6 +1754,8 @@ function deleteCountdown(id) {
   if (!c) return;
   Trash.add("countdown", c, c.name);
   Store.data.countdowns = Store.data.countdowns.filter(x => x.id !== id);
+  /* 删的正好是钉在首页的那个：清掉钉选，避免残留失效 id */
+  if (homeCdId() === id && Store.data.settings) Store.data.settings.homeCountdownId = "";
   Store.save({ snapshot: true, label: "删除倒计时前" });
   renderCountdown(); renderHome();
   toast("已移入回收站，30 天内可恢复");
@@ -2583,13 +2623,6 @@ function openSettings() {
     <p>把工作台装到主屏，像 App 一样随时打开，离线也能用。装法因手机而异，点下面看你的手机怎么装。</p>
     <div class="modal-actions"><button class="btn primary" id="installGuideBtn">查看安装方法</button></div>
 
-    <h4>本地提醒</h4>
-    <p>开启后，待办到点会弹系统通知；每天晨间给你一份今日重点（下节课 + 最重要待办 + 临近的倒计时）。需要先授权系统通知权限。</p>
-    <label class="switch-row"><input type="checkbox" id="notifyOn" ${Notify.on ? "checked" : ""}> 开启本地提醒</label>
-    <div class="field"><label>每日晨间提醒时间</label>
-      <input class="input" id="notifyMorning" type="time" value="${esc(Notify.morning)}"></div>
-    <div id="notifyMsg" class="sync-msg"></div>
-
     <h4>AI 助手（语音整理）</h4>
     <p>按住麦克风随便说一段，自动整理成「做了什么 · 为什么 · 标签」。<strong>Key 只存在本机浏览器</strong>，不进云端数据、不上传。你这个仓库是公开的，所以千万别把 Key 写进代码。</p>
     <div class="field"><label>服务商</label>
@@ -2704,32 +2737,7 @@ function openSettings() {
     const wtOpen = $("#wtOpen", body);
     if (wtOpen) wtOpen.addEventListener("click", openWeekThemeModal);
 
-    /* 本地提醒开关 */
-    const nMsg = $("#notifyMsg", body);
-    const notifyOn = $("#notifyOn", body);
-    const notifyMorning = $("#notifyMorning", body);
-    notifyMorning.disabled = !Notify.on;
-    notifyOn.addEventListener("change", () => {
-      const on = notifyOn.checked;
-      Notify.on = on;
-      notifyMorning.disabled = !on;
-      if (on) {
-        if (Notify.permitted) {
-          nMsg.textContent = "提醒已开启，到点会弹通知";
-          nMsg.className = "sync-msg ok";
-        } else {
-          requestNotifyPermission(nMsg);
-        }
-      } else {
-        nMsg.textContent = "";
-        nMsg.className = "sync-msg";
-      }
-    });
-    notifyMorning.addEventListener("change", () => {
-      Notify.morning = notifyMorning.value;
-      nMsg.textContent = "已保存，每天 " + notifyMorning.value + " 起推送晨间提醒";
-      nMsg.className = "sync-msg ok";
-    });
+    /* 本地提醒设置项已按用户要求移除（Notify 代码保留，不影响已有通知逻辑） */
 
     const readInputs = () => {
       SyncCfg.token = $("#ghToken", body).value.trim();
@@ -3247,6 +3255,8 @@ function renderHome() {
 
   $("#homeDate").textContent =
     `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日 · ${weekdayName(day)}`;
+
+  renderHomeCd();
 
   // 行动中枢：下节课倒计时 / 今天课程结束后推最重要待办
   const elAction = $("#homeAction");
@@ -4386,11 +4396,14 @@ function init() {
   $("#cdName").addEventListener("keydown", e => { if (e.key === "Enter") addCountdown(); });
   const countdownList = $("#countdownList");
   if (countdownList) countdownList.addEventListener("click", e => {
-    const btn = e.target.closest("[data-act='cd-del']");
+    const btn = e.target.closest("[data-act]");
     if (!btn) return;
     const id = btn.closest(".cd-card").dataset.id;
-    deleteCountdown(id);
+    if (btn.dataset.act === "cd-pin") { toggleHomeCd(id); renderCountdown(); }
+    else if (btn.dataset.act === "cd-del") deleteCountdown(id);
   });
+  const homeCdSwap = $("#homeCdSwap");
+  if (homeCdSwap) homeCdSwap.addEventListener("click", () => { cycleHomeCd(); renderCountdown(); });
 
   /* 打卡 */
   $("#habitAdd").addEventListener("click", addHabit);

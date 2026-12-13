@@ -47,7 +47,9 @@ const DEFAULT_DATA = {
     tlStart: 6,
     tlEnd: 24,
     /* normal=每小时60px，compact=46px */
-    tlDensity: "normal"
+    tlDensity: "normal",
+    /* 首页右上角显示哪个倒计时（countdowns 里的 id）；留空则首页不显示 */
+    homeCountdownId: ""
   },
   courses: [
     { id: "c1", name: "高等数学", day: 1, start: "08:00", end: "09:40", room: "3-201" },

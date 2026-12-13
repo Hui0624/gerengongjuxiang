@@ -1993,3 +1993,43 @@ body.quad-dragging { user-select: none; }
 /* v13 修正：两列都设为 flex 列，让卡片拉伸到底部齐平 */
 .home-grid-v13 > .home-col { display: flex; flex-direction: column; min-width: 0; }
 .home-grid-v13 > .home-col > .home-box { flex: 1 1 auto; }
+
+/* =========================================================
+   首页右上角倒计时 + 倒计时页「钉到首页」（末尾覆盖块）
+   顶部一行：左日期 / 右倒计时（与时间对齐、靠右）
+   ========================================================= */
+.home-hero { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+.home-cd {
+  display: inline-flex; align-items: center; gap: 9px; margin-left: auto;
+  background: var(--panel); border: 1px solid var(--border);
+  border-radius: 999px; padding: 7px 8px 7px 14px;
+  box-shadow: var(--shadow);
+}
+.home-cd[hidden] { display: none; }
+.home-cd > .ico { width: 15px; height: 15px; color: var(--green); flex: 0 0 auto; }
+.home-cd .hc-name { font-size: 13px; color: var(--text-2); }
+.home-cd .hc-num { font-size: 15px; font-weight: 700; color: var(--green); line-height: 1; }
+.home-cd .hc-num.past { color: var(--muted); }
+.home-cd .hc-unit { font-size: 11px; color: var(--muted); margin-left: -5px; }
+.home-cd .hc-swap {
+  border: 1px solid var(--border); background: var(--panel-2); color: var(--muted);
+  border-radius: 999px; width: 24px; height: 24px; display: grid; place-items: center;
+  cursor: pointer; padding: 0; flex: 0 0 auto;
+}
+.home-cd .hc-swap:hover { color: var(--green); border-color: var(--green-line); }
+.home-cd .hc-swap .ico { width: 13px; height: 13px; }
+
+/* 倒计时页：钉到首页按钮 + 已钉卡片高亮 */
+.cd-pin {
+  border: 1px solid var(--border); background: var(--panel); color: var(--muted);
+  border-radius: 8px; padding: 6px 11px; font: inherit; font-size: 12px;
+  cursor: pointer; flex: 0 0 auto; white-space: nowrap;
+}
+.cd-pin:hover { color: var(--green); border-color: var(--green-line); }
+.cd-pin.on { background: var(--green); border-color: var(--green); color: #0e1116; font-weight: 600; }
+.cd-card.pinned { border-color: var(--green-line); background: var(--green-soft); }
+
+@media (max-width: 560px) {
+  .home-cd { margin-left: 0; }
+  .cd-pin { padding: 5px 9px; }
+}
